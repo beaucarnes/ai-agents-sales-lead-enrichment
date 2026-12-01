@@ -1,0 +1,17 @@
+# Secrets & environment variables (NEVER commit .env!)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Presenter-only prep files (kept local)
+recording-checklist.md
+video-script.md

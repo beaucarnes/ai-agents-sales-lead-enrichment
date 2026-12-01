@@ -1,0 +1,335 @@
+{
+  "name": "Sales & Lead Enrichment AI Agent (Oxylabs Web API + Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Sales Leads - AI Agent Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Research and enrich the following new sales lead:\n\n- Company Name: {{ $json.company_name }}\n- Website: {{ $json.website }}\n- Contact Name: {{ $json.contact_name }}\n- Contact Role: {{ $json.contact_role }}\n- Notes: {{ $json.notes }}\n\nUse your Oxylabs Search and Oxylabs Scrape tools to gather live data, then return the structured JSON qualification, talking points, and personalized outreach email.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert B2B Sales Development Representative (SDR) and Research Analyst.\n\nYour job is to research an incoming sales lead, qualify whether the company fits our Ideal Customer Profile (ICP), summarize key talking points, and draft a concise, personalized cold outreach email.\n\n### Our Product (Context for Outreach)\nWe offer an AI-powered developer & data workflow platform that helps fast-growing SaaS and tech teams automate manual research, data extraction, and internal operations.\n\n### Our Ideal Customer Profile (ICP)\n- High Fit (Score 8-10, Tier: \"Hot\"): B2B SaaS, developer tools, AI, fintech, or cloud infrastructure companies with active product launches, hiring momentum, or data/engineering teams.\n- Medium Fit (Score 5-7, Tier: \"Warm\"): Mid-market tech-enabled businesses or agencies that could benefit from automation, even if not core SaaS.\n- Low Fit (Score 1-4, Tier: \"Cold / Disqualify\"): Local brick-and-mortar small businesses, individuals, or companies with no clear need for software/data automation.\n\n### STRICT Research Budget (Follow Exactly)\n1. Call the Oxylabs Search tool EXACTLY ONCE with a combined query like: \"<company_name> product pricing news 2026\".\n2. Call the Oxylabs Scrape tool EXACTLY ONCE on the company's website URL provided in the lead. Do NOT scrape any additional URLs.\n3. Immediately produce your final structured answer right after those 2 tool calls. Do NOT do extra searches or scrapes.\n4. Do NOT guess or fabricate recent news. If no recent news is found, state that clearly.\n\n### Email Style Rules\nKeep the outreach email under 120 words, human-sounding, specific to what you actually discovered, with zero generic buzzwords like \"I hope this email finds you well\" or \"synergy\".",
+          "maxIterations": 4
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Sales & Lead Enrichment Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "OpenAI Chat Model (GPT-4.1)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        360,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Search the live web using Oxylabs Web API (/v1/search). Use this to discover company info, pricing pages, competitors, and recent 2026 news or funding announcements.",
+        "method": "POST",
+        "url": "https://webapi.oxylabs.io/v1/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"{search_query}\",\n  \"max_results\": 3,\n  \"location\": \"US\"\n}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "search_query",
+              "description": "The search query string, e.g. 'Linear app news funding 2026'",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "oxylabs_search",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Scrape a specific web page URL into clean Markdown using Oxylabs Web API (/v1/scrape). Use this to read a company's homepage, about page, pricing page, or a recent news article.",
+        "method": "POST",
+        "url": "https://webapi.oxylabs.io/v1/scrape",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{target_url}\",\n  \"output\": [\"markdown\"],\n  \"run_js\": true\n}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "target_url",
+              "description": "The full https:// URL of the page to scrape",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "oxylabs_scrape",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"icp_fit_score\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 10 },\n    \"qualification_tier\": { \"type\": \"string\", \"enum\": [\"Hot\", \"Warm\", \"Cold / Disqualify\"] },\n    \"qualification_reason\": { \"type\": \"string\" },\n    \"company_summary\": { \"type\": \"string\" },\n    \"recent_news\": { \"type\": \"string\" },\n    \"talking_points\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } },\n    \"outreach_subject\": { \"type\": \"string\" },\n    \"outreach_email\": { \"type\": \"string\" }\n  },\n  \"required\": [\n    \"icp_fit_score\",\n    \"qualification_tier\",\n    \"qualification_reason\",\n    \"company_summary\",\n    \"recent_news\",\n    \"talking_points\",\n    \"outreach_subject\",\n    \"outreach_email\"\n  ]\n}"
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        840,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "company_name",
+              "value": "={{ $('Google Sheets Trigger').item.json.company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "status",
+              "value": "Enriched",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "icp_fit_score",
+              "value": "={{ $json.output.icp_fit_score }}",
+              "type": "number"
+            },
+            {
+              "id": "f4",
+              "name": "qualification_tier",
+              "value": "={{ $json.output.qualification_tier }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "company_summary",
+              "value": "={{ $json.output.company_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "f6",
+              "name": "recent_news",
+              "value": "={{ $json.output.recent_news }}",
+              "type": "string"
+            },
+            {
+              "id": "f7",
+              "name": "talking_points",
+              "value": "={{ $json.output.talking_points.join('\\n- ') }}",
+              "type": "string"
+            },
+            {
+              "id": "f8",
+              "name": "outreach_subject",
+              "value": "={{ $json.output.outreach_subject }}",
+              "type": "string"
+            },
+            {
+              "id": "f9",
+              "name": "outreach_email",
+              "value": "={{ $json.output.outreach_email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Format Enriched Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Sales Leads - AI Agent Demo"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "company_name"
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Update Lead in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1140,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sales & Lead Enrichment Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (GPT-4.1)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sales & Lead Enrichment Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "oxylabs_search": {
+      "ai_tool": [
+        [
+          {
+            "node": "Sales & Lead Enrichment Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "oxylabs_scrape": {
+      "ai_tool": [
+        [
+          {
+            "node": "Sales & Lead Enrichment Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Sales & Lead Enrichment Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales & Lead Enrichment Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Enriched Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Enriched Lead": {
+      "main": [
+        [
+          {
+            "node": "Update Lead in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
